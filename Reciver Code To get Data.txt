@@ -1,0 +1,98 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+#define LDR_PIN 8
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+const int BIT_TIME = 200;
+
+void setup() {
+
+  pinMode(LDR_PIN, INPUT);
+
+  Serial.begin(9600);
+
+  lcd.init();
+  lcd.backlight();
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("LiFi Receiver");
+
+  lcd.setCursor(0, 1);
+  lcd.print("Waiting...");
+
+  delay(2000);
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Received:");
+
+  Serial.println("LiFi Receiver Ready");
+}
+
+void loop() {
+
+  // Wait for start bit
+  if (digitalRead(LDR_PIN) == HIGH) {
+
+    delay(BIT_TIME / 2);
+
+    // Check that we are still inside start bit
+    if (digitalRead(LDR_PIN) == HIGH) {
+
+      // Move to first data bit
+      delay(BIT_TIME);
+
+      byte receivedData = 0;
+
+      // Read 8 bits
+      for (int i = 7; i >= 0; i--) {
+
+        int bitValue = digitalRead(LDR_PIN);
+
+        if (bitValue == HIGH) {
+          receivedData |= (1 << i);
+        }
+
+        delay(BIT_TIME);
+      }
+
+      // Print binary data
+      Serial.print("Received Binary: ");
+
+      for (int i = 7; i >= 0; i--) {
+
+        if (receivedData & (1 << i)) {
+          Serial.print("1");
+        }
+        else {
+          Serial.print("0");
+        }
+      }
+
+      Serial.println();
+
+      // Convert received ASCII to character
+      char receivedChar = (char)receivedData;
+
+      Serial.print("Received Character: ");
+      Serial.println(receivedChar);
+
+      // Display on LCD
+      lcd.setCursor(0, 1);
+      lcd.print("                ");
+
+      lcd.setCursor(0, 1);
+      lcd.print(receivedChar);
+
+      // Wait until LED becomes OFF
+      while (digitalRead(LDR_PIN) == HIGH) {
+        delay(5);
+      }
+
+      delay(100);
+    }
+  }
+}
